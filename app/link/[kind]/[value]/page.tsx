@@ -1,12 +1,22 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DataTable } from "@/components/data-table";
+import { LinkedDocuments } from "@/components/linked-documents";
+import { ReportLinks } from "@/components/report-links";
 import { Shell } from "@/components/shell";
 import { getCompanies, getLinkedRows, getTabStates } from "@/lib/queries";
+import type { ReportArea } from "@/lib/reports";
 import { padRow, tableColumns } from "@/lib/table-columns";
 import { KEY_KINDS, KEY_LABEL, TABS, tabLabel, type KeyKind } from "@/lib/tabs";
 
 export const dynamic = "force-dynamic";
+
+const REPORT_AREA: Record<KeyKind, ReportArea> = {
+  licence: "Licences and applications",
+  arn: "Licences and applications",
+  be: "Imports",
+  sb: "Exports",
+};
 
 /** Everything recorded against one licence, ARN, bill of entry or shipping bill. */
 export default async function LinkPage({
@@ -42,6 +52,10 @@ export default async function LinkPage({
         </p>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto">
+        <div className="flex flex-col gap-2">
+          <LinkedDocuments kind={kind} value={value} />
+          <ReportLinks area={REPORT_AREA[kind]} />
+        </div>
         {sections.map(({ tab, records }) => {
           const columns = tableColumns(tab, states.get(tab.key)?.columns ?? []);
           return (

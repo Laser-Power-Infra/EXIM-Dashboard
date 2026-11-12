@@ -1,0 +1,106 @@
+// Minimal Chrome DevTools Protocol client over Node's built-in WebSocket.
+// It attaches to tabs of a Chrome that a person has already opened and logged
+// in to. It can read page text and move between pages; it is not allowed to
+// read cookies, storage or password fields, and it never types into a page.
+
+const FORBIDDEN = /document\s*\.\s*cookie|localStorage|sessionStorage|indexedDB|password|\.value\b/i;
+
+export async function listTabs(chromeUrl) {
+  let res;
+  try {
+    res = await fetch(`${chromeUrl}/json/list`, { signal: AbortSignal.timeout(5000) });
+  } catch {
+    throw new Error(
+      `No Chrome listening at ${chromeUrl}. Start the office browser with --remote-debugging-port (see README.md).`,
+    );
+  }
+  return (await res.json()).filter((t) => t.type === "page");
+}
+
+/** The first open tab on this host, or null. */
+export async function findTab(chromeUrl, host) {
+  const tabs = await listTabs(chromeUrl);
+  const onHost = (t) => {
+    try {
+      return new URL(t.url).hostname.endsWith(host);
+    } catch {
+      return false;
+    }
+  };
+  return tabs.find(onHost) ?? null;
+}
+
+export class Page {
+  #ws;
+  #next = 1;
+  #pending = new Map();
+
+  static async attach(tab) {
+    const page = new Page();
+    await new Promise((resolve, reject) => {
+      page.#ws = new WebSocket(tab.webSocketDebuggerUrl);
+      page.#ws.addEventListener("open", resolve, { once: true });
+      page.#ws.addEventListener("error", () => reject(new Error("Could not attach to the browser tab.")), {
+        once: true,
+      });
+    });
+    page.#ws.addEventListener("message", (event) => {
+      const msg = JSON.parse(event.data);
+      const waiter = msg.id && page.#pending.get(msg.id);
+      if (!waiter) return;
+      page.#pending.delete(msg.id);
+      if (msg.error) waiter.reject(new Error(msg.error.message));
+      else waiter.resolve(msg.result);
+    });
+    return page;
+  }
+
+  #send(method, params = {}) {
+    // Only what a read-only collector needs. Network.getCookies, Storage.* and Input.* stay unreachable.
+    if (!["Runtime.evaluate", "Page.navigate"].includes(method)) {
+      throw new Error(`CDP method ${method} is not allowed in the collector.`);
+    }
+    const id = this.#next++;
+    return new Promise((resolve, reject) => {
+      this.#pending.set(id, { resolve, reject });
+      this.#ws.send(JSON.stringify({ id, method, params }));
+      setTimeout(() => {
+        if (this.#pending.delete(id)) reject(new Error(`${method} timed out`));
+      }, 60_000).unref();
+    });
+  }
+
+  /** Runs a read-only expression in the page and returns its JSON-serialisable value. */
+  async evaluate(expression) {
+    if (FORBIDDEN.test(expression)) {
+      throw new Error("Refused: the collector must not read cookies, storage, password fields or input values.");
+    }
+    const result = await this.#send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
+    if (result.exceptionDetails) throw new Error(`Page script failed: ${result.exceptionDetails.text}`);
+    return result.result.value;
+  }
+
+  location() {
+    return this.evaluate("location.href");
+  }
+
+  /** Same-site navigation only, so a scraper cannot wander off the portal. */
+  async goto(url) {
+    const here = new URL(await this.location());
+    const target = new URL(url, here);
+    if (target.hostname !== here.hostname) throw new Error(`Refused to leave ${here.hostname}.`);
+    await this.#send("Page.navigate", { url: target.href });
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+
+  /** Every HTML table on the page as arrays of cell text: the usual shape of portal reports. */
+  tables() {
+    return this.evaluate(
+      "[...document.querySelectorAll('table')].map(t => [...t.rows].map(r => [...r.cells].map(c => c.innerText.trim())))",
+    );
+  }
+
+  close() {
+    this.#ws?.close();
+  }
+}
