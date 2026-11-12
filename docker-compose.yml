@@ -1,0 +1,16 @@
+services:
+  exim-db:
+    image: postgres:17
+    container_name: exim-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: exim
+      POSTGRES_PASSWORD: exim
+      POSTGRES_DB: exim
+    ports:
+      - "5545:5432"
+    volumes:
+      - exim-db-data:/var/lib/postgresql/data
+
+volumes:
+  exim-db-data:
