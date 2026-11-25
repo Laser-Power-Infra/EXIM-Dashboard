@@ -22,6 +22,52 @@ const FEATURE_PAGES = [
   { href: "/reports", key: "reports", label: "Power BI reports" },
 ];
 
+/** The v2 app (Puja's structure): dashboard, the 9 modules, the 8 masters, admin. */
+const V2_SECTIONS: NavSection[] = [
+  {
+    title: "EXIM app",
+    tone: "bg-blue-700",
+    items: [
+      { href: "/app", key: "app", label: "Company dashboard" },
+      { href: "/pending", key: "pending", label: "Pending entry" },
+      { href: "/m/applications", key: "m:applications", label: "1 DGFT applications" },
+      { href: "/m/authorisations", key: "m:authorisations", label: "2 Authorisations" },
+      { href: "/m/invalidation", key: "m:invalidation", label: "3 Invalidation letters" },
+      { href: "/m/bills-of-entry", key: "m:bills-of-entry", label: "4 Bills of entry" },
+      { href: "/m/shipping-bills", key: "m:shipping-bills", label: "5 Shipping bills" },
+      { href: "/m/benefits", key: "m:benefits", label: "6 Benefits and scrips" },
+      { href: "/m/realisation", key: "m:realisation", label: "7 Realisation" },
+      { href: "/m/compliance", key: "m:compliance", label: "8 Compliance register" },
+      { href: "/m/documents", key: "m:documents", label: "9 Documents" },
+    ],
+  },
+  {
+    title: "Masters",
+    tone: "bg-teal-600",
+    items: [
+      { href: "/masters/companies", key: "masters:companies", label: "M1 Company and IEC" },
+      { href: "/masters/parties", key: "masters:parties", label: "M2 Party" },
+      { href: "/masters/items", key: "masters:items", label: "M3 Item" },
+      { href: "/masters/countries", key: "masters:countries", label: "M4 Country" },
+      { href: "/masters/ports", key: "masters:ports", label: "M5 Port" },
+      { href: "/masters/agencies", key: "masters:agencies", label: "M6 Agency" },
+      { href: "/masters/schemes", key: "masters:schemes", label: "M7 Scheme, rates and time limits" },
+      { href: "/masters/statuses", key: "masters:statuses", label: "M8 Status lists" },
+    ],
+  },
+  {
+    title: "Admin",
+    tone: "bg-slate-600",
+    items: [
+      { href: "/migration", key: "migration", label: "Sheet migration" },
+      { href: "/feeds", key: "feeds", label: "Feeds and review list" },
+      { href: "/acceptance", key: "acceptance", label: "Go-live checks" },
+      { href: "/admin/users", key: "admin:users", label: "Users and roles" },
+      { href: "/admin/audit", key: "admin:audit", label: "Audit log" },
+    ],
+  },
+];
+
 const TONES = ["bg-violet-500", "bg-amber-500", "bg-emerald-500", "bg-rose-500", "bg-cyan-500", "bg-slate-400"];
 
 /**
@@ -43,6 +89,7 @@ export async function AppChrome({ children }: { children: React.ReactNode }) {
   const current = companies.find((c) => c.code === company);
 
   const sections: NavSection[] = [
+    ...V2_SECTIONS,
     { title: "Dashboards", tone: "bg-blue-600", items: [{ href: "/", key: "overview", label: "Overview" }, ...FEATURE_PAGES] },
     ...TAB_GROUPS.map((group, n) => ({
       title: group,

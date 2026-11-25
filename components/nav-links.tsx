@@ -22,6 +22,7 @@ function activeKey(pathname: string): string {
   if (pathname === "/") return "overview";
   const [first, second] = pathname.split("/").filter(Boolean);
   if (first === "t") return decodeURIComponent(second ?? "");
+  if (first === "m" || first === "masters" || first === "admin") return `${first === "m" ? "m" : first}:${second ?? ""}`;
   return first === "link" ? "" : (first ?? "");
 }
 
