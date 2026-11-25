@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { siteUrl } from "@/lib/site-url";
 import { db } from "@/lib/db";
 
 /** Saves a company's name and IEC from the settings page. */
@@ -7,7 +8,7 @@ export async function POST(request: Request) {
   const code = String(form.get("code") ?? "");
   const name = String(form.get("name") ?? "").trim();
   const iec = String(form.get("iec") ?? "").trim().toUpperCase();
-  const back = new URL("/settings", request.url);
+  const back = siteUrl(request, "/settings");
 
   if (!name || (iec && !/^[A-Z0-9]{10}$/.test(iec))) {
     back.searchParams.set("error", code);

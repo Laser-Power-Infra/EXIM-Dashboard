@@ -22,21 +22,17 @@ export function CompanySwitch({
   };
 
   return (
-    <div
-      role="group"
-      aria-label="Company"
-      className={`flex rounded-lg border border-slate-300 bg-slate-100 p-0.5 ${pending ? "opacity-60" : ""}`}
-    >
+    <div role="group" aria-label="Company" className={`flex items-center gap-1 ${pending ? "opacity-60" : ""}`}>
       {options.map((o) => (
         <button
           key={o.code}
           type="button"
           aria-pressed={o.code === value}
           onClick={() => pick(o.code)}
-          className={`rounded-md px-3 py-1 text-sm ${
+          className={`cursor-pointer border-b-2 px-2 py-1 text-sm ${
             o.code === value
-              ? "bg-white font-semibold text-slate-900 shadow-sm"
-              : "text-slate-600 hover:text-slate-900"
+              ? "border-blue-700 font-semibold text-blue-700"
+              : "border-transparent text-slate-600 hover:text-slate-900"
           }`}
         >
           {o.label}

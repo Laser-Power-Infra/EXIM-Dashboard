@@ -2,6 +2,7 @@ import Link from "next/link";
 import { DataTable, type TableColumn } from "@/components/data-table";
 import { ReportLinks } from "@/components/report-links";
 import { Shell } from "@/components/shell";
+import { EditFieldset } from "@/components/can-edit";
 import { APPLICATION_FOLDER_KEY, getSetting } from "@/lib/documents";
 import { ALL_COMPANIES, getCompanies, getCurrentCompany } from "@/lib/queries";
 import { loadTab } from "@/lib/records";
@@ -77,6 +78,7 @@ export default async function DocumentCoveragePage({
 
       <ReportLinks area="Licences and applications" />
 
+      <EditFieldset>
       <form
         action="/api/reports/settings"
         method="post"
@@ -134,6 +136,7 @@ export default async function DocumentCoveragePage({
           </span>
         )}
       </form>
+      </EditFieldset>
 
       <DataTable
         key={company}

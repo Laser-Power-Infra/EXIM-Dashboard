@@ -5,3 +5,7 @@ out
 .env*.local
 *.tsbuildinfo
 next-env.d.ts
+# Portal page recordings (collect.mjs --probe): they hold real licence and bill numbers.
+tools/portal-collector/probe-output
+tools/portal-collector/.env
+.secrets

@@ -1,4 +1,5 @@
 import { Shell } from "@/components/shell";
+import { EditFieldset } from "@/components/can-edit";
 import { getCompanies } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +21,7 @@ export default async function SettingsPage({
         </p>
       </div>
       <div className="flex max-w-3xl flex-col gap-3">
+        <EditFieldset>
         {companies.map((c) => (
           <form
             key={c.code}
@@ -65,6 +67,7 @@ export default async function SettingsPage({
             )}
           </form>
         ))}
+        </EditFieldset>
       </div>
     </Shell>
   );

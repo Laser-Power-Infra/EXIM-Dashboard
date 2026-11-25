@@ -1,0 +1,119 @@
+name: Build and Deploy EXIM Dashboard
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+# A newer push cancels a still-running deploy instead of racing it.
+concurrency:
+  group: deploy-exim-dashboard
+  cancel-in-progress: true
+
+jobs:
+  build-and-push:
+    name: Build & Push Docker Image
+    if: github.repository_owner == 'laser-power-infra'
+    runs-on: ubuntu-latest
+    outputs:
+      short_sha: ${{ steps.vars.outputs.short_sha }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Extract Short Commit SHA
+        id: vars
+        run: echo "short_sha=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
+
+      - name: Convert Repo Owner to Lowercase (GHCR requirement)
+        id: repo_owner
+        run: echo "owner=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> $GITHUB_OUTPUT
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and Push Docker Image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          tags: |
+            ghcr.io/${{ steps.repo_owner.outputs.owner }}/exim-dashboard:latest
+            ghcr.io/${{ steps.repo_owner.outputs.owner }}/exim-dashboard:${{ steps.vars.outputs.short_sha }}
+
+  # Runs on the office server (192.168.1.190). One-time setup there, done by hand:
+  #   D:\exim-dashboard\  with .env.production (see .env.example) — the job copies docker-compose.yml in.
+  deploy:
+    name: Deploy to Server
+    needs: build-and-push
+    runs-on: self-hosted
+    timeout-minutes: 20
+    steps:
+      - name: Checkout Latest Code
+        uses: actions/checkout@v4
+
+      - name: Pull image, restart and check health
+        shell: powershell
+        env:
+          APP_DIR: D:\exim-dashboard
+          APP_VERSION: ${{ needs.build-and-push.outputs.short_sha }}
+        run: |
+          try {
+            # docker prints progress on stderr; under Windows PowerShell 5 that would abort with "Stop".
+            $ErrorActionPreference = "Continue"
+            function Invoke-Checked([string]$exe, [string[]]$argv) {
+              Write-Host "> $exe $($argv -join ' ')"
+              & $exe @argv 2>&1 | ForEach-Object { "$_" }
+              if ($LASTEXITCODE -ne 0) { throw "$exe $($argv -join ' ') failed with exit code $LASTEXITCODE" }
+            }
+
+            if (-not (Test-Path (Join-Path $env:APP_DIR '.env.production'))) {
+              throw "$env:APP_DIR\.env.production is missing on $env:COMPUTERNAME. Create it once (see .env.example)."
+            }
+            Copy-Item docker-compose.yml (Join-Path $env:APP_DIR 'docker-compose.yml') -Force -ErrorAction Stop
+            Set-Location $env:APP_DIR -ErrorAction Stop
+
+            $before = Get-Date
+            Invoke-Checked docker @('compose', 'pull', 'exim-dashboard')
+            Invoke-Checked docker @('compose', 'up', '-d', 'exim-db')
+            Invoke-Checked docker @('compose', 'up', '-d', '--no-deps', '--force-recreate', 'exim-dashboard')
+
+            # Docker gives 9 decimals; .NET parses up to 7.
+            $raw = (docker inspect -f '{{.State.StartedAt}}' exim-dashboard | Out-String).Trim()
+            $started = [datetime]::Parse(($raw -replace '(\.\d{7})\d+', '$1'), [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AdjustToUniversal)
+            if ($started -lt $before.ToUniversalTime().AddSeconds(-5)) { throw "Container exim-dashboard was not restarted (started $started)." }
+
+            $ok = $false
+            for ($i = 0; $i -lt 24 -and -not $ok; $i++) {
+              Start-Sleep -Seconds 5
+              try { $ok = (Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 'http://localhost:3995/api/health').StatusCode -eq 200 } catch { }
+            }
+            if (-not $ok) {
+              docker logs --tail 80 exim-dashboard
+              throw 'The app did not answer http://localhost:3995/api/health within 2 minutes.'
+            }
+            Write-Host "Deployed $env:APP_VERSION; health OK."
+
+            # Keep the newest two images for rollback, remove older ones.
+            $old = docker images --filter "reference=ghcr.io/laser-power-infra/exim-dashboard" --format "{{.ID}}" | Select-Object -Unique | Select-Object -Skip 2
+            if ($old) { $old | ForEach-Object { docker rmi -f $_ 2>&1 | Out-Null } }
+            docker image prune -f | Out-Null
+          } catch {
+            Write-Host "::error title=Deploy failed on $env:COMPUTERNAME::$($_.Exception.Message)"
+            exit 1
+          }

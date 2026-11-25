@@ -38,13 +38,13 @@ export class DashboardClient {
   }
 
   /** Rows of one dataset. Returns { runId, rowsReceived, rowsNew, rowsChanged, rowsUnchanged, rowsSkipped }. */
-  postRows(portal, dataset, rows, startedAt) {
+  postRows(portal, dataset, rows, startedAt, source = "collector") {
     return this.#call("POST", "/api/fetch/ingest", {
       portal,
       dataset,
       company: this.company,
       rows,
-      source: "collector",
+      source,
       startedAt: startedAt?.toISOString(),
     });
   }
@@ -54,15 +54,21 @@ export class DashboardClient {
     return this.#call("POST", "/api/fetch/session", { portal, company: this.company, state, note });
   }
 
-  reportFailure(portal, dataset, error, startedAt) {
+  reportFailure(portal, dataset, error, startedAt, source = "collector") {
     return this.#call("POST", "/api/fetch/run-failed", {
       portal,
       dataset,
       company: this.company,
       error: String(error?.message ?? error).slice(0, 1500),
-      source: "collector",
+      source,
       startedAt: startedAt?.toISOString(),
     });
+  }
+
+  /** Documents to look up one by one: { targets: [{ key, date, port }], skippedDone, noPort }. */
+  targets(dataset, from, all = false) {
+    const q = new URLSearchParams({ dataset, company: this.company, from, ...(all ? { all: "1" } : {}) });
+    return this.#call("GET", `/api/fetch/targets?${q}`);
   }
 
   /** Read-only: proves the URL and key work. */

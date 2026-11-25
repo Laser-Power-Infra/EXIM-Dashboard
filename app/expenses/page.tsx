@@ -1,6 +1,7 @@
 import { DataTable, type TableColumn } from "@/components/data-table";
 import { DeleteExpense, ExpenseForm } from "@/components/expense-form";
 import { Shell } from "@/components/shell";
+import { EditOnly } from "@/components/can-edit";
 import {
   DEFAULT_COMPANY,
   DOC_KIND_LABEL,
@@ -165,6 +166,7 @@ export default async function ExpensesPage({
           </p>
         )}
 
+        <EditOnly>
         {deleting ? (
           <DeleteExpense
             id={deleting.id}
@@ -184,6 +186,7 @@ export default async function ExpensesPage({
             editing={editing ?? undefined}
           />
         )}
+        </EditOnly>
 
         <section className="flex flex-col gap-2">
           <div>

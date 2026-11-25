@@ -33,5 +33,7 @@ export function loadConfig(env = process.env) {
     datasets: wanted,
     /** First day to fetch (YYYY-MM-DD). The shipping bill register needs backfill from 2025-01-03. */
     fromDate: env.EXIM_FROM_DATE || "",
+    /** The company's IEC, when known: a DGFT session logged in to another IEC is refused. */
+    expectIec: (env.EXIM_EXPECT_IEC || "").trim(),
   };
 }

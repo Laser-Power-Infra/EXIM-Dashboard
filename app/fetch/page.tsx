@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { DataTable, type TableColumn } from "@/components/data-table";
+import { FetchCollect } from "@/components/fetch-collect";
 import { FetchUpload } from "@/components/fetch-upload";
 import { Shell } from "@/components/shell";
+import { EditFieldset, EditOnly } from "@/components/can-edit";
 import { compareDataset, type DiffRow } from "@/lib/fetch/compare";
 import { datasetByKey, FETCH_DATASETS, fieldLabel, PORTALS, type FetchDataset } from "@/lib/fetch/datasets";
 import {
@@ -96,6 +98,15 @@ export default async function FetchPage({
       </nav>
 
       {view === "status" && (
+        <div className="grid shrink-0 gap-3">
+          {shown.map((c) => (
+            <EditOnly key={c.code} quiet>
+              <FetchCollect company={c.code} iec={c.iec} />
+            </EditOnly>
+          ))}
+        </div>
+      )}
+      {view === "status" && (
         <StatusCards companies={shown} sessions={sessions} states={states} saved={params.saved} error={params.error} />
       )}
       {view === "runs" && <Runs company={company} />}
@@ -109,6 +120,7 @@ export default async function FetchPage({
             here as CSV. It is stored exactly like a collector fetch: new records are added, changed
             fields are logged under Changes, and the upload appears in the run log.
           </p>
+          <EditOnly>
           <FetchUpload
             datasets={FETCH_DATASETS.map((d) => ({
               key: d.key,
@@ -119,6 +131,7 @@ export default async function FetchPage({
             companies={companies.map((c) => ({ code: c.code, name: c.name }))}
             defaultCompany={company === ALL_COMPANIES ? companies[0].code : company}
           />
+          </EditOnly>
         </div>
       )}
     </Shell>
@@ -240,6 +253,7 @@ function StatusCards({
                     </li>
                   ))}
                 </ul>
+                <EditFieldset>
                 <form
                   action="/api/fetch/nominee"
                   method="post"
@@ -272,6 +286,7 @@ function StatusCards({
                     </span>
                   )}
                 </form>
+                </EditFieldset>
               </section>
             );
           }),
@@ -312,7 +327,7 @@ async function Runs({ company }: { company: string }) {
         String(r.rows_new),
         String(r.rows_changed),
         String(r.rows_skipped),
-        r.source === "collector" ? "Collector" : "Manual upload",
+        r.source === "collector" ? "Collector" : r.source === "api" ? "Portal API" : r.source === "public-enquiry" ? "Public enquiry" : "Manual upload",
         r.error ?? "",
         formatIst(r.started_at),
       ])}
@@ -399,7 +414,7 @@ async function Changes({ company }: { company: string }) {
             c.old ?? "",
             c.new ?? "",
             c.latest ? "Latest fetch" : "Earlier fetch",
-            c.source === "manual-upload" ? "Manual upload" : c.source === "collector" ? "Collector" : "",
+            c.source === "manual-upload" ? "Manual upload" : c.source === "collector" ? "Collector" : c.source === "api" ? "Portal API" : c.source === "public-enquiry" ? "Public enquiry" : "",
             d?.sheetField ? "" : linkTo(d?.keyKind, c.key),
           ];
         })}

@@ -5,10 +5,12 @@
 //   node --env-file=.env collect.mjs            fetch every dataset in EXIM_DATASETS
 //   node --env-file=.env collect.mjs --check    only test the dashboard URL and API key
 //   node --env-file=.env collect.mjs --dry-run  run, print, post nothing
+//   node collect.mjs --probe                    record what the open portal pages look like (probe.mjs)
 
 import { findTab, Page } from "./cdp.mjs";
 import { loadConfig } from "./config.mjs";
 import { DashboardClient } from "./dashboard-client.mjs";
+import { runProbe } from "./probe.mjs";
 import { scraperFor } from "./scrapers/index.mjs";
 
 const args = new Set(process.argv.slice(2));
@@ -16,6 +18,12 @@ const dryRun = args.has("--dry-run");
 const log = (...parts) => console.log(new Date().toISOString(), ...parts);
 
 async function main() {
+  // Needs only the browser, not the dashboard settings.
+  if (args.has("--probe")) {
+    const chromeUrl = (process.env.CHROME_DEBUG_URL || "http://127.0.0.1:9222").replace(/\/+$/, "");
+    return runProbe(chromeUrl, log);
+  }
+
   const config = loadConfig();
   const dashboard = new DashboardClient(config);
 
@@ -48,7 +56,7 @@ async function main() {
       }
       if (state === "login-needed") throw new Error("The portal tab is on the login screen: login needed.");
 
-      const rows = await scraper.collect(page, { fromDate: config.fromDate, company: config.company, log });
+      const rows = await scraper.collect(page, { fromDate: config.fromDate, company: config.company, expectIec: config.expectIec, log });
       if (dryRun) {
         log(`${dataset}: ${rows.length} rows (dry run, not posted)`);
       } else {

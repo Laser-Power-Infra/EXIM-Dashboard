@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
-import { SESSION_COOKIE, checkLogin, createSession } from "@/lib/auth";
+import { SESSION_COOKIE, createSession } from "@/lib/auth";
+import { verifyLogin } from "@/lib/users";
+import { siteUrl } from "@/lib/site-url";
 
 export async function POST(request: Request) {
   const form = await request.formData();
@@ -9,18 +11,19 @@ export async function POST(request: Request) {
   // Only ever redirect inside this site.
   const target = next.startsWith("/") && !next.startsWith("//") ? next : "/";
 
-  if (!checkLogin(email, password)) {
-    const back = new URL("/login", request.url);
+  if (!(await verifyLogin(email, password))) {
+    const back = siteUrl(request, "/login");
     back.searchParams.set("error", "1");
     if (target !== "/") back.searchParams.set("next", target);
     return NextResponse.redirect(back, 303);
   }
 
-  const res = NextResponse.redirect(new URL(target, request.url), 303);
+  const dest = siteUrl(request, target);
+  const res = NextResponse.redirect(dest, 303);
   res.cookies.set(SESSION_COOKIE, createSession(email), {
     httpOnly: true,
     sameSite: "lax",
-    secure: new URL(request.url).protocol === "https:",
+    secure: dest.protocol === "https:",
     path: "/",
     maxAge: 7 * 24 * 60 * 60,
   });

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { siteUrl } from "@/lib/site-url";
 import { APPLICATION_FOLDER_KEY, saveSetting } from "@/lib/documents";
 import { cleanHttpsUrl } from "@/lib/reports";
 
@@ -6,7 +7,7 @@ import { cleanHttpsUrl } from "@/lib/reports";
 export async function POST(request: Request) {
   const form = await request.formData();
   const url = cleanHttpsUrl(String(form.get("url") ?? ""));
-  const back = new URL("/reports/documents", request.url);
+  const back = siteUrl(request, "/reports/documents");
 
   if (url === null) {
     back.searchParams.set("error", "1");

@@ -15,8 +15,12 @@ CREATE TABLE IF NOT EXISTS fetch_runs (
   rows_changed  int NOT NULL DEFAULT 0,
   rows_skipped  int NOT NULL DEFAULT 0,
   error         text,
-  source        text NOT NULL CHECK (source IN ('collector', 'manual-upload'))
+  source        text NOT NULL CHECK (source IN ('collector', 'manual-upload', 'api', 'public-enquiry'))
 );
+-- 'api' (an official portal API, e.g. DGFT eBRC) and 'public-enquiry' (ICEGATE's no-login,
+-- one-document lookup) were added after the table existed.
+ALTER TABLE fetch_runs DROP CONSTRAINT IF EXISTS fetch_runs_source_check;
+ALTER TABLE fetch_runs ADD CONSTRAINT fetch_runs_source_check CHECK (source IN ('collector', 'manual-upload', 'api', 'public-enquiry'));
 CREATE INDEX IF NOT EXISTS fetch_runs_recent ON fetch_runs (dataset, company_code, finished_at DESC);
 
 CREATE TABLE IF NOT EXISTS fetch_items (

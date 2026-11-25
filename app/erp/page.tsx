@@ -2,6 +2,7 @@ import Link from "next/link";
 import { DataTable } from "@/components/data-table";
 import { ErpFeedActions } from "@/components/erp-feed-actions";
 import { Shell } from "@/components/shell";
+import { EditFieldset, EditOnly } from "@/components/can-edit";
 import { EXPIRY_WINDOW_DAYS, expiryWatch, exportChain, importChain, type ChainTable } from "@/lib/erp/chains";
 import { FEEDS, feedByKey, type FeedDef } from "@/lib/erp/feeds";
 import { getFeedStates, type FeedState } from "@/lib/erp/store";
@@ -66,6 +67,7 @@ function FeedCard({
         <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">{state.warning}</p>
       )}
 
+      <EditFieldset>
       <form action="/api/erp/source" method="post" className="flex flex-wrap items-end gap-2">
         <input type="hidden" name="feed" value={feed.key} />
         <label className="flex min-w-64 flex-1 flex-col gap-1 text-xs font-medium text-slate-600">
@@ -99,6 +101,7 @@ function FeedCard({
           </button>
         )}
       </form>
+      </EditFieldset>
       {flash && (
         <p
           role={flash.kind === "error" ? "alert" : "status"}
@@ -109,7 +112,9 @@ function FeedCard({
       )}
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <ErpFeedActions feed={feed.key} label={feed.label} hasSource={!!source} />
+        <EditOnly>
+          <ErpFeedActions feed={feed.key} label={feed.label} hasSource={!!source} />
+        </EditOnly>
         <a
           href={`/api/erp/${feed.key}/template`}
           download

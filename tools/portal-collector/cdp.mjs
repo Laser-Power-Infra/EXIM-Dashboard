@@ -5,6 +5,10 @@
 
 const FORBIDDEN = /document\s*\.\s*cookie|localStorage|sessionStorage|indexedDB|password|\.value\b/i;
 
+// Labels the collector must never click: anything that files, pays, signs or ends the session.
+const UNSAFE_LABEL =
+  "/submit|sign|pay|delete|remove|cancel|save|apply|upload|withdraw|confirm|approve|generate|amend|log\\s*out|proceed/i";
+
 export async function listTabs(chromeUrl) {
   let res;
   try {
@@ -98,6 +102,84 @@ export class Page {
     return this.evaluate(
       "[...document.querySelectorAll('table')].map(t => [...t.rows].map(r => [...r.cells].map(c => c.innerText.trim())))",
     );
+  }
+
+  /** Polls a read-only expression until it is truthy. False when it never was. */
+  async waitFor(expression, timeoutMs = 30_000) {
+    const until = Date.now() + timeoutMs;
+    for (;;) {
+      if (await this.evaluate(expression).catch(() => false)) return true;
+      if (Date.now() > until) return false;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  }
+
+  /**
+   * Clicks the first visible element matching the selector: for paging and "show more" only.
+   * Refuses form controls and anything whose label looks like filing, paying or signing out.
+   * Returns false when nothing matched.
+   */
+  async click(selector) {
+    const outcome = await this.evaluate(`(() => {
+      const el = [...document.querySelectorAll(${JSON.stringify(selector)})].find((e) => e.offsetParent !== null);
+      if (!el) return "none";
+      const label = (el.innerText || el.textContent || "").replace(/\\s+/g, " ").trim();
+      if (/^(input|select|textarea)$/i.test(el.tagName)) return "refused: form control";
+      if (el.type === "submit" && el.closest("form")) return "refused: form button";
+      if (${UNSAFE_LABEL}.test(label)) return "refused: " + label;
+      el.click();
+      return "clicked";
+    })()`);
+    if (outcome.startsWith("refused")) throw new Error(`Click ${outcome}. The collector only pages through lists.`);
+    return outcome === "clicked";
+  }
+
+  /**
+   * Follows one of the portal's own menu links: an element whose onclick is menuAct('…') and
+   * contains `match` (a screen id). Menu links sit in closed drop-downs, so click() cannot
+   * reach them. menuAct only loads a page; it files nothing. False when no such link exists.
+   */
+  async openMenu(match) {
+    return this.evaluate(`(() => {
+      const el = [...document.querySelectorAll("[onclick]")].find((e) => {
+        const on = e.getAttribute("onclick").trim();
+        return /^menuAct\\('[^']*'\\);?(showProgressbar\\(\\);?)?$/.test(on) && on.includes(${JSON.stringify(match)});
+      });
+      if (!el) return false;
+      el.click();
+      return true;
+    })()`);
+  }
+
+  /**
+   * Search filters only. Puts a date (dd/mm/yyyy) into a text box, or picks an option of a
+   * drop-down by its visible text. Nothing else can be typed: no free text, and never into a
+   * password, user name, OTP or CAPTCHA field. False when the field or option is not there.
+   */
+  async setFilter(selector, text) {
+    if (/pass|pwd|user|login|otp|captcha|pin/i.test(selector)) throw new Error(`Refused: ${selector} is not a search filter.`);
+    const result = await this.#send("Runtime.evaluate", {
+      returnByValue: true,
+      expression: `(() => {
+        const el = document.querySelector(${JSON.stringify(selector)});
+        const text = ${JSON.stringify(String(text))};
+        if (!el) return "none";
+        if (/pass|pwd|user|login|otp|captcha|pin/i.test(el.id + " " + el.name + " " + el.type)) return "refused";
+        if (el.tagName === "SELECT") {
+          const i = [...el.options].findIndex((o) => o.text.trim() === text);
+          if (i < 0) return "none";
+          el.selectedIndex = i;
+        } else if (el.tagName === "INPUT" && el.type === "text" && /^\\d{2}\\/\\d{2}\\/\\d{4}$/.test(text)) {
+          el.value = text;
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+        } else return "refused";
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+        return "set";
+      })()`,
+    });
+    const outcome = result.result.value;
+    if (outcome === "refused") throw new Error(`Refused: ${selector} takes only a date or a listed option.`);
+    return outcome === "set";
   }
 
   close() {

@@ -1,5 +1,6 @@
 import { DataTable, type TableColumn } from "@/components/data-table";
 import { Shell } from "@/components/shell";
+import { EditOnly } from "@/components/can-edit";
 import { SyncButton } from "@/components/sync-button";
 import { formatIst } from "@/lib/format";
 import {
@@ -71,7 +72,9 @@ export default async function OverviewPage() {
           </p>
         </div>
         <div className="ml-auto">
-          <SyncButton />
+          <EditOnly quiet>
+            <SyncButton />
+          </EditOnly>
         </div>
       </div>
 

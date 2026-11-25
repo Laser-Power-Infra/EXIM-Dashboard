@@ -2,6 +2,7 @@ import Link from "next/link";
 import { DataTable, type TableColumn } from "@/components/data-table";
 import { ReportLinks } from "@/components/report-links";
 import { Shell } from "@/components/shell";
+import { EditFieldset } from "@/components/can-edit";
 import { formatIst } from "@/lib/format";
 import { getReports } from "@/lib/reports";
 
@@ -70,6 +71,7 @@ export default async function ReportsPage({
               empty box to remove a link.
             </p>
           </div>
+          <EditFieldset>
           {reports.map((r) => (
             <form
               key={r.key}
@@ -119,6 +121,7 @@ export default async function ReportsPage({
               )}
             </form>
           ))}
+          </EditFieldset>
         </section>
       </div>
     </Shell>

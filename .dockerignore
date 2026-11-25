@@ -1,0 +1,11 @@
+node_modules
+.next
+.git
+.github
+.env
+.env*.local
+.env.production
+.secrets
+*.tsbuildinfo
+tools/portal-collector/probe-output
+tools/portal-collector/.env

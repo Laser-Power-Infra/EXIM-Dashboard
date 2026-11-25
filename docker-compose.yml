@@ -1,3 +1,5 @@
+# Local work:  docker compose up -d exim-db      (Postgres on port 5545, then `npm run dev`)
+# Server:      docker compose up -d              (database + the dashboard image built by CI)
 services:
   exim-db:
     image: postgres:17
@@ -11,6 +13,28 @@ services:
       - "5545:5432"
     volumes:
       - exim-db-data:/var/lib/postgresql/data
+
+  exim-dashboard:
+    # Built and pushed by .github/workflows/deploy.yml
+    image: ghcr.io/laser-power-infra/exim-dashboard:${APP_VERSION:-latest}
+    container_name: exim-dashboard
+    depends_on:
+      - exim-db
+    ports:
+      - "3995:3995"
+    # EXIM_USERS, SESSION_SECRET, SYNC_API_KEY, EXIM_SIGNUP_DOMAINS, EXIM_SHEET_ID live in
+    # .env.production next to this file on the server (never committed).
+    env_file:
+      - .env.production
+    environment:
+      NODE_ENV: production
+      PORT: 3995
+      HOSTNAME: 0.0.0.0
+      NEXT_TELEMETRY_DISABLED: 1
+      DATABASE_URL: postgres://exim:exim@exim-db:5432/exim
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
 
 volumes:
   exim-db-data:

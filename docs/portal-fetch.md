@@ -15,12 +15,19 @@ Rules that do not bend:
 | Piece | State |
 |---|---|
 | Dashboard receiving side: `/fetch` page, ingest API, change log, comparison with the sheet, manual CSV upload, alerts API | Built and tested with sample rows. |
-| Collector for the office PC (`tools/portal-collector`) | Client, browser attachment and safety rails built. The six portal scrapers are **not written**: they need a logged-in session to confirm page addresses and selectors. |
+| Collector for the office PC (`tools/portal-collector`) | Client, browser attachment and safety rails built. The **DGFT applications** (last ten) and **DGFT authorisations** (all licences) scrapers ran on the live portal on 16 Nov 2026 and posted 10 and 50 rows. **e-BRC** comes through DGFT's own eBRC API instead (`tools/ebrc-api`, 118 e-BRCs from Jan 2025 posted on 16 Nov 2026), because the portal's eBRC search has no list-all. The three **ICEGATE** scrapers are not written: no logged-in ICEGATE session yet. Details in `tools/portal-collector/README.md`. |
 | Public (no login) fetch | Not possible for any dataset as a per-IEC daily list. See below. |
 
-So today the working route for every dataset is: **a person downloads the report from the portal
-and uploads the CSV on `/fetch` > Upload a report.** The collector takes over dataset by dataset
-once its scraper is written.
+So today the proven route for every dataset is: **a person downloads the report from the portal
+and uploads the CSV on `/fetch` > Upload a report.** The collector takes over dataset by dataset:
+DGFT applications after its first live run, the rest once their pages are recorded and their
+scrapers written.
+
+Another route for e-BRC only: DGFT has an official e-BRC API (`apiservices.dgft.gov.in/genebrc`).
+It needs API credentials issued by DGFT and the office's public IP on DGFT's whitelist. An earlier
+project (`export_import`) has a client for it and scripts written to diagnose HTTP 403 refusals;
+whether it ever returned data is not known. If it can be made to work, the API is a better source
+for e-BRC than reading pages, and needs no login session at all.
 
 ## What the portals expose without a login
 
@@ -78,12 +85,46 @@ Not verified:
 - Everything after login: which screen lists all BEs/SBs of an IEC for a date range, column names,
   whether PDF copies have stable links, and whether RoDTEP scrips list in the credit ledger as expected.
 
+### ICEGATE public enquiries, read from the app's own code (16 Nov 2026)
+
+The public app's script was downloaded and read. No enquiry was submitted, so everything below
+is what the code says, not what the server was seen to answer.
+
+- The public bill of entry and shipping bill status screens have **no CAPTCHA**. (CAPTCHA appears
+  only on the e-payment screens.) This corrects the "expected" guess above.
+- They do carry an **anti-bot check**: a hidden field that a person never fills and a script
+  might. ICEGATE means these forms for people.
+- Each lookup is one document: port (location) code + number + date. There is no list by IEC.
+- What the public screens send, all under `https://foservices.icegate.gov.in/enquiry/publicEnquiries/`:
+
+  | Screen | Call | Sends |
+  |---|---|---|
+  | Bill of entry status | `BETrack_Ices_action_Public` | `location`, `beNo`, `beDt` (YYYYMMDD) |
+  | Shipping bill status | `SBTrack_Ices_action_Public` | `location`, `sbNo`, `sbDate` |
+  | Shipping bill RBI / EDPMS status | `rbiSBStatusPublic` | `location`, `sbNumber`, `sbDate` |
+  | BE transmission to GSTN | `public-sts-betrnsmsn-gstn` | `portCode`, `beNumber`, `beDate` |
+
+- The bill of entry answer comes in parts: BE details, payment details, current status, IGST
+  invoice details, amendments, e-doc validity and other-agency (OGA) status.
+- Licence ledger, EODC status, drawback status and RoDTEP scrips are **not** public: those screens
+  sit behind the login.
+
+Tried live on 17 Nov 2026 (asked for by the business):
+
+- **Shipping bills: works.** `SBTrack_Ices_action_Public` answers JSON without a login: SB
+  details (job, CHA, FOB, drawback), current queue, LEO date, EGM no/date, IGST invoice and the
+  e-documents. IEC and GSTIN come back masked. Built as `tools/icegate-public/fetch-sb.mjs`
+  (source "Public enquiry"); first run fetched 9 Laser bills.
+- **Bills of entry: refused.** `BETrack_Ices_action_Public` answered `400 "auth error..!!!"`, so
+  ICEGATE no longer serves it without a login. Not pursued further.
+- The anti-bot field is checked in the browser only (`isBot()`); it is not sent to the server.
+
 ### Conclusion
 
-Neither portal offers a public, per-IEC list. Public pages give single-document status behind a
-CAPTCHA, which a person can use for a spot check but which is not a daily fetch. So "public status
-pages first" yields nothing that can be automated within the rules; all six datasets need a
-logged-in session (collector) or a hand-downloaded report (upload).
+Neither portal offers a public, per-IEC list. ICEGATE's public shipping bill status, asked one bill
+at a time from the sheet's list, is the one dataset that can be fetched without a login (see
+`tools/icegate-public/README.md` for its limits). Bills of entry, RoDTEP scrips, licence data and
+PDF copies still need a logged-in session (collector) or a hand-downloaded report (upload).
 
 ## Dataset by dataset
 

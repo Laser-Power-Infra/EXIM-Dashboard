@@ -14,10 +14,15 @@ import {
 /** A request the caller got wrong: answered with 400 and this message. */
 export class FetchInputError extends Error {}
 
-export type FetchSource = "collector" | "manual-upload";
+/**
+ * "api": rows from an official portal API (DGFT eBRC). "public-enquiry": rows from a portal's
+ * no-login, one-document lookup (ICEGATE shipping bill status). Neither says anything about a
+ * browser session.
+ */
+export type FetchSource = "collector" | "manual-upload" | "api" | "public-enquiry";
 export type SessionState = "ok" | "login-needed" | "unknown";
 
-const SOURCES: FetchSource[] = ["collector", "manual-upload"];
+const SOURCES: FetchSource[] = ["collector", "manual-upload", "api", "public-enquiry"];
 const STATES: SessionState[] = ["ok", "login-needed", "unknown"];
 const MAX_ROWS = 50_000;
 const MAX_CELL = 2000;
@@ -66,7 +71,7 @@ export async function requireCompany(raw: unknown): Promise<string> {
 function requireSource(raw: unknown): FetchSource {
   const s = String(raw ?? "collector") as FetchSource;
   if (!SOURCES.includes(s)) {
-    throw new FetchInputError(`Unknown source "${s}". Use collector or manual-upload.`);
+    throw new FetchInputError(`Unknown source "${s}". Use ${SOURCES.join(", ")}.`);
   }
   return s;
 }

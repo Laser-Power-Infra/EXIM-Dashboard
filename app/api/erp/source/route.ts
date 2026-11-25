@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { siteUrl } from "@/lib/site-url";
 import { feedByKey } from "@/lib/erp/feeds";
 import { FeedError } from "@/lib/erp/parse";
 import { csvUrl } from "@/lib/erp/source";
@@ -10,7 +11,7 @@ export const maxDuration = 120;
 export async function POST(request: Request) {
   const form = await request.formData();
   const feed = feedByKey(String(form.get("feed") ?? ""));
-  const back = new URL("/erp", request.url);
+  const back = siteUrl(request, "/erp");
   if (!feed) {
     back.searchParams.set("error", "unknown");
     back.searchParams.set("why", "That feed does not exist.");

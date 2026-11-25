@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { headers } from "next/headers";
+import { CanEditProvider } from "./can-edit";
 import {
   ALL_COMPANIES,
   getCompanies,
@@ -8,8 +10,9 @@ import {
 } from "@/lib/queries";
 import { TAB_GROUPS, TABS, tabLabel } from "@/lib/tabs";
 import { CompanySwitch } from "./company-switch";
+import { NavLinks, type NavSection } from "./nav-links";
 
-/** Pages built on top of the sheet data. `key` is what the page passes as `active`. */
+/** Pages built on top of the sheet data. */
 const FEATURE_PAGES = [
   { href: "/alerts", key: "alerts", label: "Alerts and linking" },
   { href: "/claims", key: "claims", label: "Claims pending" },
@@ -19,39 +22,40 @@ const FEATURE_PAGES = [
   { href: "/reports", key: "reports", label: "Power BI reports" },
 ];
 
-/** Header with the company switch, the tab menu, then the page. */
-export async function Shell({
-  active,
-  children,
-}: {
-  /** Tab key, or "overview" / "settings". */
-  active: string;
-  children: React.ReactNode;
-}) {
+const TONES = ["bg-violet-500", "bg-amber-500", "bg-emerald-500", "bg-rose-500", "bg-cyan-500", "bg-slate-400"];
+
+/**
+ * Header with the company switch, the side menu, then the page. Rendered once by the root
+ * layout for every page, so the header and menu stay in place while pages change. Signed out,
+ * the header offers Sign in and Sign up and the pages are view only.
+ */
+export async function AppChrome({ children }: { children: React.ReactNode }) {
+  // Sign in and sign up are shown bare. proxy.ts passes the path on as x-exim-path.
+  const path = (await headers()).get("x-exim-path");
+  if (path === "/login" || path === "/signup") return <>{children}</>;
+
+  // Signed out, the dashboard is still shown, view only.
+  const email = await getSessionEmail();
+
   const companies = await getCompanies();
-  const [company, email] = await Promise.all([getCurrentCompany(companies), getSessionEmail()]);
+  const company = await getCurrentCompany(companies);
   const counts = await getTabCounts(company);
   const current = companies.find((c) => c.code === company);
 
-  const item = (href: string, key: string, label: string, count?: number) => (
-    <Link
-      key={key}
-      href={href}
-      aria-current={active === key ? "page" : undefined}
-      className={`flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm ${
-        active === key
-          ? "bg-blue-50 font-semibold text-blue-800"
-          : "text-slate-700 hover:bg-slate-100"
-      }`}
-    >
-      <span className="truncate">{label}</span>
-      {count !== undefined && (
-        <span className="shrink-0 text-xs tabular-nums text-slate-400">
-          {count.toLocaleString("en-IN")}
-        </span>
-      )}
-    </Link>
-  );
+  const sections: NavSection[] = [
+    { title: "Dashboards", tone: "bg-blue-600", items: [{ href: "/", key: "overview", label: "Overview" }, ...FEATURE_PAGES] },
+    ...TAB_GROUPS.map((group, n) => ({
+      title: group,
+      tone: TONES[n % TONES.length],
+      items: TABS.filter((t) => t.group === group).map((t) => ({
+        href: `/t/${t.key}`,
+        key: t.key,
+        label: tabLabel(t),
+        count: counts.get(t.key) ?? 0,
+      })),
+    })),
+    { title: "Settings", tone: "bg-slate-400", items: [{ href: "/settings", key: "settings", label: "Companies and IEC" }] },
+  ];
 
   return (
     <div className="flex h-screen flex-col">
@@ -71,37 +75,47 @@ export async function Shell({
             ? `${current.name} · IEC ${current.iec || "not set"}`
             : "Laser, GMD and Dailmer together"}
         </span>
-        <form action="/api/logout" method="post" className="ml-auto flex items-center gap-3">
-          <span className="text-xs text-slate-500">{email}</span>
-          <button type="submit" className="text-sm text-slate-700 hover:underline">
-            Sign out
-          </button>
-        </form>
+        {email ? (
+          <form action="/api/logout" method="post" className="ml-auto flex items-center gap-3">
+            <span className="text-xs text-slate-500">{email}</span>
+            <button type="submit" className="text-sm text-slate-700 hover:underline">
+              Sign out
+            </button>
+          </form>
+        ) : (
+          <div className="ml-auto flex items-center gap-2">
+            <span className="rounded bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">View only</span>
+            <Link
+              href="/login"
+              className="h-8 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium leading-8 hover:bg-slate-50"
+            >
+              Sign in
+            </Link>
+            <Link
+              href="/signup"
+              className="h-8 rounded-md bg-blue-700 px-3 text-sm font-medium leading-8 text-white hover:bg-blue-800"
+            >
+              Sign up
+            </Link>
+          </div>
+        )}
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <nav
-          aria-label="Sections"
-          className="w-64 shrink-0 overflow-y-auto border-r border-slate-200 bg-white p-2"
-        >
-          {item("/", "overview", "Overview")}
-          {FEATURE_PAGES.map((p) => item(p.href, p.key, p.label))}
-          {TAB_GROUPS.map((group) => (
-            <div key={group} className="mt-3">
-              <div className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">
-                {group}
-              </div>
-              {TABS.filter((t) => t.group === group).map((t) =>
-                item(`/t/${t.key}`, t.key, tabLabel(t), counts.get(t.key) ?? 0),
-              )}
-            </div>
-          ))}
-          <div className="mt-3 border-t border-slate-100 pt-2">
-            {item("/settings", "settings", "Companies and IEC")}
-          </div>
-        </nav>
-        <main className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 p-4">{children}</main>
+        <NavLinks sections={sections} />
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 p-4">
+          <CanEditProvider value={!!email}>{children}</CanEditProvider>
+        </main>
       </div>
     </div>
   );
+}
+
+/**
+ * Kept so pages can go on wrapping themselves in <Shell>. The header and menu now come from
+ * the root layout (AppChrome); the menu works out the open page from the address, so
+ * `active` is no longer used.
+ */
+export function Shell({ children }: { active: string; children: React.ReactNode }) {
+  return <>{children}</>;
 }

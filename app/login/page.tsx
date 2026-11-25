@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export default async function LoginPage({
   searchParams,
 }: {
@@ -14,6 +16,12 @@ export default async function LoginPage({
         <div>
           <h1 className="text-lg font-semibold">EXIM Dashboard</h1>
           <p className="text-sm text-slate-500">Laser, GMD and Dailmer import and export records.</p>
+        </div>
+        <div className="grid grid-cols-2 rounded-md bg-slate-100 p-1 text-sm font-medium">
+          <span className="rounded bg-white px-3 py-1.5 text-center shadow-sm">Sign in</span>
+          <Link href="/signup" className="rounded px-3 py-1.5 text-center text-slate-600 hover:text-slate-900">
+            Sign up
+          </Link>
         </div>
         {error && (
           <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">
@@ -47,6 +55,12 @@ export default async function LoginPage({
         >
           Sign in
         </button>
+        <p className="text-center text-sm text-slate-500">
+          New here?{" "}
+          <Link href="/signup" className="font-medium text-blue-700 hover:underline">
+            Create an account
+          </Link>
+        </p>
       </form>
     </main>
   );

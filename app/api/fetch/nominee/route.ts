@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
+import { siteUrl } from "@/lib/site-url";
 import { FetchInputError, saveNominee } from "@/lib/fetch/ingest";
 
 /** Saves the nominated person of a company and portal from the /fetch page. */
 export async function POST(request: Request) {
   const form = await request.formData();
-  const back = new URL("/fetch", request.url);
+  const back = siteUrl(request, "/fetch");
   const card = `${String(form.get("company") ?? "")}:${String(form.get("portal") ?? "")}`;
   try {
     await saveNominee({
