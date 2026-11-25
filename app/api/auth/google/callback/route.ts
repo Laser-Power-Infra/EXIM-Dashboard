@@ -39,7 +39,7 @@ export async function GET(request: NextRequest) {
   } catch {
     return fail("google");
   }
-  if (!result.ok) return fail(`google_${result.error}`);
+  if (!result.ok) return fail(result.error === "google" ? "google" : `google_${result.error}`);
   await ensureGoogleUser(result.email, result.name);
 
   const dest = siteUrl(request, next.startsWith("/") && !next.startsWith("//") ? next : "/");

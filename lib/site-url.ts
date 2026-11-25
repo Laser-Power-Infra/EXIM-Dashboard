@@ -8,7 +8,12 @@ export function siteUrl(request: Request, path: string): URL {
   const url = new URL(path, request.url);
   const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host"))?.split(",")[0].trim();
   const proto = request.headers.get("x-forwarded-proto")?.split(",")[0].trim();
-  if (host && /^[a-z0-9.\-]+(:\d+)?$|^\[[0-9a-f:.]+\](:\d+)?$/i.test(host)) url.host = host;
   if (proto === "http" || proto === "https") url.protocol = `${proto}:`;
+  if (host && /^[a-z0-9.\-]+(:\d+)?$|^\[[0-9a-f:.]+\](:\d+)?$/i.test(host)) {
+    url.host = host;
+    // Setting a host without a port keeps the old one (the app's own 3995); a host typed with no
+    // port, like exim.gmdalui.co.in through Cloudflare, means the default port.
+    if (!/:\d+$/.test(host)) url.port = "";
+  }
   return url;
 }
