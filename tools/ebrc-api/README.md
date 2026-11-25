@@ -52,3 +52,30 @@ on the eBRC page). Where the live API differs from it, or where it is vague:
 - **Fields returned:** eBRCNumber, eBRCDate, eBRCStatus, billNo, sbCumInvoiceNumber,
   sbCumInvoiceDate, realisedValueFCC, currencyCode, realizationDt, plus GST invoice fields.
   **Not returned:** port, bank and utilisation status, so those dashboard columns stay empty.
+
+## HTTP 403 from fetchEBRCDetails: review of 25 Nov 2026
+
+The request construction was reviewed against the spec (v1.3) without calling the live API.
+Calls go to an AWS API Gateway in front of DGFT's code; a gateway 403 comes back before DGFT
+looks at the encryption at all, so the order to check is:
+
+1. **x-api-key header on the data call.** `getAccessToken` sent it, `fetchEBRCDetails` did not.
+   A gateway method with "API key required" answers a bare `403 {"message":"Forbidden"}`
+   without it. **Fixed:** every call now sends `x-api-key` (as the spec lists for all endpoints).
+2. **Public IP not whitelisted.** The credentials answer only from the registered public IP
+   (14.97.99.226 on 16 Nov 2026). A different office line, a VPN or the server's IP gives the same
+   bare 403. A new IP takes 24 hours after registering it on the portal.
+3. **Wrong URL / stage / method.** `403 {"message":"Missing Authentication Token"}` means the path
+   does not exist on the gateway (typo, missing stage, GET instead of POST). BASE is
+   `https://apiservices.dgft.gov.in/genebrc`.
+4. **Token.** One `accessToken` lives 5 minutes; the fetch gets a new one per call.
+5. **Signature / encryption** (normally 400/500 with a DGFT message, not 403): signature is
+   RSA-SHA256 over the base64 payload *text*, sent base64 (not hex); data is
+   base64(IV 12 + salt 32 + AES-256-GCM ciphertext + tag 16) with a PBKDF2-SHA256 (65536) key;
+   secretVal is the 32-character one-time key wrapped with DGFT's certificate (OAEP SHA-256 / MGF1 SHA-1).
+6. **DGFT certificate rotation.** The older DGFT certificate (`dgftpublicKey`) expired on 6 Nov 2026.
+   **Fixed:** when DGFT answers "Issue while verifying secretVal…", the call is retried once with the
+   certificate in `userpublicKey`, and the log says to drop `dgftpublicKey` when that one worked.
+
+`explain403(res)` in `dgft-api.mjs` turns a 403 answer into the likely cause above, and
+`fetch-ebrc.mjs` adds it to the failure it reports to the dashboard (`/fetch` run log and alerts).

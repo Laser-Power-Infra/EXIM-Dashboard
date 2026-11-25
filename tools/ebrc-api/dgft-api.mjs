@@ -93,7 +93,41 @@ export async function getAccessToken(creds) {
  * (PBKDF2, 32-byte salt, 12-byte IV); the key goes RSA-encrypted with DGFT's certificate
  * in the secretVal header; the base64 payload is signed with the exporter's private key.
  */
-export async function call(creds, token, endpoint, payload, { oaepHash = "sha256-mgf1sha1" } = {}) {
+export async function call(creds, token, endpoint, payload, opts = {}) {
+  const first = await callOnce(creds, token, endpoint, payload, { ...opts, dgftPem: creds.dgftpublicKey ?? creds.userpublicKey });
+  // DGFT rotates its certificate: when the key wrapped with the older one ("dgftpublicKey") is
+  // refused, try once with the certificate shipped in the credential file before giving up.
+  if (creds.dgftpublicKey && creds.userpublicKey && first.status !== 200 && /secretVal|verif/i.test(first.raw)) {
+    const second = await callOnce(creds, token, endpoint, payload, { ...opts, dgftPem: creds.userpublicKey });
+    if (second.status === 200) {
+      return { ...second, note: "The older DGFT certificate was refused and the one in userpublicKey worked: remove dgftpublicKey from the credential file." };
+    }
+  }
+  return first;
+}
+
+/**
+ * The most likely reasons for an HTTP 403 from DGFT's AWS API Gateway, read from the answer.
+ * Never includes a credential value.
+ */
+export function explain403(res) {
+  if (res.status !== 403) return "";
+  const t = String(res.raw ?? "");
+  const hints = [];
+  if (/Missing Authentication Token/i.test(t)) {
+    hints.push("wrong URL or method: that path/stage does not exist on the gateway (check BASE and the endpoint name; POST only)");
+  }
+  if (/"message"\s*:\s*"Forbidden"/i.test(t) || t.trim() === "") {
+    hints.push("the gateway refused before DGFT's code ran: x-api-key missing or wrong, or this machine's public IP is not the one registered with the credentials (a new IP takes 24 hours)");
+  }
+  if (/not authorized|explicit deny|anonymous/i.test(t)) hints.push("resource policy denies this caller: public IP not whitelisted for this client id");
+  if (/token|expired/i.test(t)) hints.push("access token expired (5 minutes) or not sent in the accessToken header");
+  if (/sign/i.test(t)) hints.push("signature refused: RSA-SHA256 over the base64 payload text, with the exporter's private key, sent base64");
+  if (/secretVal/i.test(t)) hints.push("secretVal not unwrapped: wrong DGFT certificate or padding");
+  return hints.length ? hints.join("; ") : "403 with no known reason: check x-api-key, IP whitelisting, token, then the signature";
+}
+
+async function callOnce(creds, token, endpoint, payload, { oaepHash = "sha256-mgf1sha1", dgftPem }) {
   const b64 = Buffer.from(JSON.stringify(payload)).toString("base64");
   const key = randomKey32();
   const iv = crypto.randomBytes(12);
@@ -104,7 +138,7 @@ export async function call(creds, token, endpoint, payload, { oaepHash = "sha256
   // The one-time key is wrapped with DGFT's certificate. In the file downloaded on 16 Nov 2026
   // DGFT's new certificate sits under "userpublicKey", but the server still unwrapped only with
   // its previous one, so a "dgftpublicKey" entry, when present, is used first.
-  const dgftKey = crypto.createPublicKey((creds.dgftpublicKey ?? creds.userpublicKey).replace(/\\r\\n|\\n/g, "\n"));
+  const dgftKey = crypto.createPublicKey(dgftPem.replace(/\\r\\n|\\n/g, "\n"));
   const keyBytes = Buffer.from(key, "utf8");
   const wrapped =
     oaepHash === "pkcs1"
@@ -114,7 +148,9 @@ export async function call(creds, token, endpoint, payload, { oaepHash = "sha256
         : crypto.publicEncrypt({ key: dgftKey, padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash }, keyBytes);
   const secretVal = wrapped.toString("base64");
 
-  const res = await post(`${BASE}/${endpoint}`, { accessToken: token.accessToken, client_id: token.clientId, secretVal }, { data, sign });
+  // x-api-key on every call, not only on getAccessToken: an API Gateway method marked
+  // "API key required" answers a bare 403 {"message":"Forbidden"} without it.
+  const res = await post(`${BASE}/${endpoint}`, { "x-api-key": creds.xApiKey, accessToken: token.accessToken, client_id: token.clientId, secretVal }, { data, sign });
   let decoded = res.json;
   if (res.status === 200 && typeof res.json?.data === "string") {
     try {

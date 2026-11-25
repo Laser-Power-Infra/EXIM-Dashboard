@@ -10,7 +10,7 @@
 // credential file at ../../.secrets/dgft-ebrc-api.json or in DGFT_EBRC_CREDENTIALS.
 // DGFT answers only from the public IP registered with the credentials.
 
-import { loadCredentials, getAccessToken, fetchEbrc } from "./dgft-api.mjs";
+import { loadCredentials, getAccessToken, fetchEbrc, explain403 } from "./dgft-api.mjs";
 import { DashboardClient } from "../portal-collector/dashboard-client.mjs";
 
 const args = process.argv.slice(2);
@@ -44,7 +44,11 @@ try {
     const res = await fetchEbrc(creds, await getAccessToken(creds), from, to); // a token lasts 5 minutes: one per call
     const none = /Not Available/i.test(res.raw);
     const list = Array.isArray(res.body) ? res.body : null;
-    if (!list && !none) throw new Error(`fetchEBRCDetails ${from.toDateString()} - ${to.toDateString()}: HTTP ${res.status} ${res.raw.slice(0, 300)}`);
+    if (!list && !none) {
+      const why = explain403(res);
+      throw new Error(`fetchEBRCDetails ${from.toDateString()} - ${to.toDateString()}: HTTP ${res.status} ${res.raw.slice(0, 300)}${why ? ` (likely: ${why})` : ""}`);
+    }
+    if (res.note) log(res.note);
     for (const r of list ?? []) {
       if (!r.eBRCNumber) continue;
       rows.set(r.eBRCNumber, {
