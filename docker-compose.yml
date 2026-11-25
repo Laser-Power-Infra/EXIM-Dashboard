@@ -1,6 +1,7 @@
-# Server:  docker compose up -d exim-dashboard   (the image built by CI; database = server Postgres,
-#          DATABASE_URL in .env.production, e.g. postgresql://<user>:<pass>@192.168.1.190:5432/exim)
-# Local:   docker compose up -d exim-db          (Postgres on port 5545, then `npm run dev`)
+# Server: docker compose up -d   (the image built by CI)
+# Database: the shared `postgres` container of the infrastructure stack (network `infra`),
+#           database `exim`. DATABASE_URL in .env.production:
+#           postgresql://<user>:<pass>@postgres:5432/exim
 services:
   exim-dashboard:
     # Built and pushed by .github/workflows/deploy.yml
@@ -20,21 +21,9 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
+    networks:
+      - infra
 
-  # Local development only (the profile keeps it off the server's `docker compose up`).
-  exim-db:
-    image: postgres:17
-    container_name: exim-db
-    profiles: ["local"]
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: exim
-      POSTGRES_PASSWORD: exim
-      POSTGRES_DB: exim
-    ports:
-      - "5545:5432"
-    volumes:
-      - exim-db-data:/var/lib/postgresql/data
-
-volumes:
-  exim-db-data:
+networks:
+  infra:
+    external: true

@@ -57,7 +57,7 @@ jobs:
             ghcr.io/${{ steps.repo_owner.outputs.owner }}/exim-dashboard:${{ steps.vars.outputs.short_sha }}
 
   # Runs on the office server (192.168.1.190). One-time setup there, done by hand:
-  #   D:\exim-dashboard\  with .env.production (see .env.example; DATABASE_URL = server Postgres, database exim).
+  #   D:\exim-dashboard\  with .env.production (see .env.example; DATABASE_URL = infra postgres container, database exim).
   deploy:
     name: Deploy to Server
     needs: build-and-push
