@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GoogleButton } from "@/components/google-button";
 
 const MESSAGES: Record<string, string> = {
   invalid: "That email address does not look right. Check it and try again.",
@@ -39,6 +40,7 @@ export default async function SignupPage({
             {MESSAGES[error] ?? "Could not create the account. Try again."}
           </p>
         )}
+        <GoogleButton />
         <label className="flex flex-col gap-1 text-sm font-medium">
           Name
           <input name="name" type="text" required autoComplete="name" className={input} />

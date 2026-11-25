@@ -1,4 +1,13 @@
 import Link from "next/link";
+import { GoogleButton } from "@/components/google-button";
+
+const MESSAGES: Record<string, string> = {
+  google: "Google sign-in did not finish. Try again.",
+  google_cancel: "Google sign-in was cancelled.",
+  google_unverified: "That Google account has no verified email address.",
+  google_domain: "Only company Google accounts can sign in.",
+  google_off: "Google sign-in is not set up yet. Use your email and password.",
+};
 
 export default async function LoginPage({
   searchParams,
@@ -25,9 +34,10 @@ export default async function LoginPage({
         </div>
         {error && (
           <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">
-            That email and password do not match. Check both and try again.
+            {MESSAGES[error] ?? "That email and password do not match. Check both and try again."}
           </p>
         )}
+        <GoogleButton next={next} />
         <input type="hidden" name="next" value={next ?? "/"} />
         <label className="flex flex-col gap-1 text-sm font-medium">
           Email

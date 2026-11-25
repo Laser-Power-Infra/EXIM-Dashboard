@@ -9,7 +9,7 @@ services:
     container_name: exim-dashboard
     ports:
       - "3995:3995"
-    # DATABASE_URL, EXIM_USERS, SESSION_SECRET, SYNC_API_KEY, EXIM_SIGNUP_DOMAINS, EXIM_SHEET_ID live in
+    # DATABASE_URL, EXIM_USERS, SESSION_SECRET, SYNC_API_KEY, EXIM_SIGNUP_DOMAINS, EXIM_SHEET_ID, GOOGLE_CLIENT_ID/SECRET live in
     # .env.production next to this file on the server (never committed).
     env_file:
       - .env.production
