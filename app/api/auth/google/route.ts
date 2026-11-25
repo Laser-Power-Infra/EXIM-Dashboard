@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { OAUTH_COOKIE, authorizeUrl, googleEnabled, newState } from "@/lib/google-auth";
+import { OAUTH_COOKIE, authorizeUrl, googleEnabled, newState, signInOrigin } from "@/lib/google-auth";
 import { siteUrl } from "@/lib/site-url";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +13,13 @@ export function GET(request: Request) {
   }
   const raw = new URL(request.url).searchParams.get("next") ?? "/";
   const next = raw.startsWith("/") && !raw.startsWith("//") ? raw : "/";
+  // Opened on http://192.168.1.190:3995: Google can only return to the public address, so start there.
+  const origin = signInOrigin(request);
+  if (origin) {
+    const there = new URL("/api/auth/google", origin);
+    if (next !== "/") there.searchParams.set("next", next);
+    return NextResponse.redirect(there, 303);
+  }
   const state = newState();
   const res = NextResponse.redirect(authorizeUrl(request, state), 303);
   res.cookies.set(OAUTH_COOKIE, `${state}|${next}`, {

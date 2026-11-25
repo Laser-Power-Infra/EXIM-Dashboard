@@ -17,8 +17,29 @@ export function googleEnabled(): boolean {
   return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 }
 
+/** Google never accepts a private address (192.168.x.x) as the return address; only https domains and localhost. */
+const PUBLIC_REDIRECT = "https://exim.gmdalui.co.in/api/auth/google/callback";
+
+function isPrivateHost(host: string): boolean {
+  return /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host);
+}
+
 export function redirectUri(request: Request): string {
-  return process.env.GOOGLE_REDIRECT_URI || siteUrl(request, "/api/auth/google/callback").toString();
+  if (process.env.GOOGLE_REDIRECT_URI) return process.env.GOOGLE_REDIRECT_URI;
+  const own = siteUrl(request, "/api/auth/google/callback");
+  if (own.hostname === "localhost") return own.toString();
+  // Through Cloudflare the app sees http and its own port; Google is registered with plain https.
+  if (own.hostname === new URL(PUBLIC_REDIRECT).hostname) return PUBLIC_REDIRECT;
+  return isPrivateHost(own.hostname) || own.protocol !== "https:" ? PUBLIC_REDIRECT : own.toString();
+}
+
+/**
+ * Where sign-in has to start so the one-time cookie is on the same site Google returns to.
+ * Null when the person is already there; otherwise e.g. https://exim.gmdalui.co.in.
+ */
+export function signInOrigin(request: Request): string | null {
+  const target = new URL(redirectUri(request));
+  return siteUrl(request, "/").hostname === target.hostname ? null : target.origin;
 }
 
 export function newState(): string {
