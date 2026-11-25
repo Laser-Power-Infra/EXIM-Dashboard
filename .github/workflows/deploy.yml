@@ -57,7 +57,7 @@ jobs:
             ghcr.io/${{ steps.repo_owner.outputs.owner }}/exim-dashboard:${{ steps.vars.outputs.short_sha }}
 
   # Runs on the office server (192.168.1.190). One-time setup there, done by hand:
-  #   D:\exim-dashboard\  with .env.production (see .env.example) — the job copies docker-compose.yml in.
+  #   D:\exim-dashboard\  with .env.production (see .env.example; DATABASE_URL = server Postgres, database exim).
   deploy:
     name: Deploy to Server
     needs: build-and-push
@@ -90,7 +90,6 @@ jobs:
 
             $before = Get-Date
             Invoke-Checked docker @('compose', 'pull', 'exim-dashboard')
-            Invoke-Checked docker @('compose', 'up', '-d', 'exim-db')
             Invoke-Checked docker @('compose', 'up', '-d', '--no-deps', '--force-recreate', 'exim-dashboard')
 
             # Docker gives 9 decimals; .NET parses up to 7.

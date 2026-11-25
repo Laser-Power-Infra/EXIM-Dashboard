@@ -7,7 +7,7 @@ Drive); every tab of the sheet is imported.
 ## Run it
 
 ```
-docker compose up -d        # Postgres on port 5545
+docker compose up -d exim-db # Postgres on port 5545
 cp .env.example .env.local  # then set EXIM_USERS and SESSION_SECRET
 npm install
 npm run dev                 # http://localhost:3995
