@@ -1,13 +1,8 @@
-import { db } from "@/lib/db";
+import { healthResponse } from "@/lib/health";
 
 export const dynamic = "force-dynamic";
 
-/** Used by the deploy job and the master dashboard: 200 when the app and its database answer. */
-export async function GET() {
-  try {
-    await (await db()).query("select 1");
-    return Response.json({ status: "ok" });
-  } catch (err) {
-    return Response.json({ status: "error", error: err instanceof Error ? err.message : String(err) }, { status: 503 });
-  }
+/** GET /api/health — used by the deploy job. */
+export function GET() {
+  return healthResponse();
 }
